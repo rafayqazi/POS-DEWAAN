@@ -980,13 +980,13 @@ window.onload = function() { setQuickRange(); };
         const p = products.find(x => x.id == productId);
         if (!p) return;
 
-        const productRestocks = sortRestocksAsc(getProductRestocks(p));
+        const productRestocksAsc = sortRestocksAsc(getProductRestocks(p));
 
         const body = document.getElementById('logTableBody');
         const emptyState = document.getElementById('logEmptyState');
         const tableContainer = document.getElementById('logTableContainer');
 
-        if (productRestocks.length === 0) {
+        if (productRestocksAsc.length === 0) {
             tableContainer.classList.add('hidden');
             emptyState.classList.remove('hidden');
             document.getElementById('restockTotalQty').innerText = '0';
@@ -1001,10 +1001,9 @@ window.onload = function() { setQuickRange(); };
         let totalQty = 0;
         let totalCost = 0;
         let runningBase = 0;
-        let html = '';
-        let rowNum = 1;
 
-        productRestocks.forEach(r => {
+        // Pre-calculate cumulative running balance in chronological order (ascending)
+        const processedRows = productRestocksAsc.map(r => {
             const qty = parseFloat(r.quantity) || 0;
             const qtyBase = restockQtyBase(r, p);
             const price = parseFloat(r.new_buy_price) || 0;
@@ -1013,9 +1012,32 @@ window.onload = function() { setQuickRange(); };
             totalCost += rowTotal;
             runningBase += qtyBase;
 
+            const isInitial = isOpeningRestock(r, p, productRestocksAsc);
+            return {
+                ...r,
+                qty: qty,
+                qtyBase: qtyBase,
+                price: price,
+                runningBase: runningBase,
+                isInitial: isInitial
+            };
+        });
+
+        // Sort descending by date (latest date first), with id tiebreaker
+        const productRestocksDesc = processedRows.slice().sort((a, b) => {
+            const da = restockDateYMD(a);
+            const db = restockDateYMD(b);
+            if (da !== db) return db.localeCompare(da);
+            return (parseInt(b.id) || 0) - (parseInt(a.id) || 0);
+        });
+
+        let html = '';
+        let rowNum = 1;
+
+        productRestocksDesc.forEach(r => {
             const ymd = restockDateYMD(r);
             const dateStr = ymd ? new Date(ymd).toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'}) : '-';
-            const isInitial = isOpeningRestock(r, p, productRestocks);
+            const isInitial = r.isInitial;
             const typeLabel = isInitial ? 
                 '<span class="px-2 py-0.5 bg-amber-50 text-amber-600 rounded text-[9px] font-black uppercase tracking-tighter border border-amber-100">Opening</span>' : 
                 '<span class="px-2 py-0.5 bg-teal-50 text-teal-600 rounded text-[9px] font-black uppercase tracking-tighter border border-teal-100">Restock</span>';
@@ -1036,11 +1058,11 @@ window.onload = function() { setQuickRange(); };
                     <td class="p-5 text-sm font-bold text-gray-500 font-mono">${dateStr}</td>
                     <td class="p-5">${typeLabel}${isInitial ? '<div class="text-[8px] text-amber-500 font-bold uppercase mt-1">Qty at product create</div>' : ''}</td>
                     <td class="p-5 text-center">
-                        <span class="px-3 py-1 bg-blue-50 text-blue-600 rounded-full font-black text-xs shadow-sm border border-blue-100">+${qty % 1 === 0 ? qty.toLocaleString() : qty.toFixed(2)} ${unitLabel}</span>
+                        <span class="px-3 py-1 bg-blue-50 text-blue-600 rounded-full font-black text-xs shadow-sm border border-blue-100">+${r.qty % 1 === 0 ? r.qty.toLocaleString() : r.qty.toFixed(2)} ${unitLabel}</span>
                         ${retInfo}
                     </td>
-                    <td class="p-5 text-center text-xs font-black text-teal-700">${formatStockHierarchyJS(runningBase, p)}</td>
-                    <td class="p-5 text-right text-sm font-black text-gray-800">Rs. ${price.toLocaleString()}</td>
+                    <td class="p-5 text-center text-xs font-black text-teal-700">${formatStockHierarchyJS(r.runningBase, p)}</td>
+                    <td class="p-5 text-right text-sm font-black text-gray-800">Rs. ${r.price.toLocaleString()}</td>
                     <td class="p-5 text-right font-bold text-gray-400 text-xs italic">${dealerHtml}</td>
                 </tr>
             `;
@@ -1049,7 +1071,7 @@ window.onload = function() { setQuickRange(); };
 
         body.innerHTML = html;
         document.getElementById('restockTotalQty').innerText = formatStockHierarchyJS(totalQty, p).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-        document.getElementById('restockTotalCount').innerText = productRestocks.length + ' Entries';
+        document.getElementById('restockTotalCount').innerText = productRestocksDesc.length + ' Entries';
         document.getElementById('restockTotalCost').innerText = 'Rs. ' + Math.round(totalCost).toLocaleString();
     }
 
@@ -1063,20 +1085,35 @@ window.onload = function() { setQuickRange(); };
         const p = products.find(x => x.id == productId);
         if (!p) return;
 
-        const productRestocks = sortRestocksAsc(getProductRestocks(p));
+        const productRestocksAsc = sortRestocksAsc(getProductRestocks(p));
+        let runningBase = 0;
+        const processedRows = productRestocksAsc.map(r => {
+            runningBase += restockQtyBase(r, p);
+            const isInitial = isOpeningRestock(r, p, productRestocksAsc);
+            return {
+                ...r,
+                runningBase: runningBase,
+                isInitial: isInitial
+            };
+        });
+
+        const productRestocksDesc = processedRows.slice().sort((a, b) => {
+            const da = restockDateYMD(a);
+            const db = restockDateYMD(b);
+            if (da !== db) return db.localeCompare(da);
+            return (parseInt(b.id) || 0) - (parseInt(a.id) || 0);
+        });
 
         const printBody = document.getElementById('printRestockBody');
         document.getElementById('printProductName').innerText = p.name + ' (' + (p.category || 'Product') + ' • ' + (p.unit || 'Units') + ')';
         
         let html = '';
-        let runningBase = 0;
-        productRestocks.forEach(r => {
+        productRestocksDesc.forEach(r => {
             const ymd = restockDateYMD(r);
             const dateStr = ymd ? new Date(ymd).toLocaleDateString('en-GB') : '-';
-            const isInitial = isOpeningRestock(r, p, productRestocks);
+            const isInitial = r.isInitial;
             const typeText = isInitial ? 'OPENING (CREATE)' : 'RESTOCK';
-            runningBase += restockQtyBase(r, p);
-            const balText = formatStockHierarchyJS(runningBase, p).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+            const balText = formatStockHierarchyJS(r.runningBase, p).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
             html += `
                 <tr style="border-bottom: 1px solid #eee; ${isInitial ? 'background:#fffbeb;' : ''}">
@@ -1199,8 +1236,17 @@ window.onload = function() { setQuickRange(); };
             tableContainer.classList.remove('hidden');
             emptyState.classList.add('hidden');
 
-            // Sort by sale_id descending (newest first)
-            items.sort((a, b) => (parseInt(b.sale_id) || 0) - (parseInt(a.sale_id) || 0));
+            // Sort by sale_date descending (newest first), tiebreaker sale_id descending
+            items.sort((a, b) => {
+                const saleA = salesFull[a.sale_id];
+                const saleB = salesFull[b.sale_id];
+                const dateA = (saleA && saleA.sale_date) ? String(saleA.sale_date).trim() : '';
+                const dateB = (saleB && saleB.sale_date) ? String(saleB.sale_date).trim() : '';
+                if (dateA !== dateB) {
+                    return dateB.localeCompare(dateA);
+                }
+                return (parseInt(b.sale_id) || 0) - (parseInt(a.sale_id) || 0);
+            });
 
             let totalQty = 0;
             let totalReturned = 0;
@@ -1318,6 +1364,14 @@ window.onload = function() { setQuickRange(); };
                 });
             });
         }
+
+        // Sort returns descending by date/id
+        records.sort((a, b) => {
+            const da = (a.date || a.created_at || '').toString().trim();
+            const db = (b.date || b.created_at || '').toString().trim();
+            if (da !== db) return db.localeCompare(da);
+            return (parseInt(b.return_id) || 0) - (parseInt(a.return_id) || 0);
+        });
 
         const modal = document.getElementById('returnDetailsModal');
         const modalBody = document.getElementById('returnDetailsModalBody');
