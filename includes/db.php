@@ -2,9 +2,10 @@
 require_once __DIR__ . '/session.php';
 // Core System Configuration
 if (!is_dir(__DIR__ . '/../.git')) {
-    $contact_page = (basename(dirname($_SERVER['PHP_SELF'])) == 'pages') ? 'contact_developer.php' : 'pages/contact_developer.php';
-    if (file_exists(__DIR__ . '/../' . $contact_page)) {
-        header("Location: " . $contact_page);
+    $dir = str_replace('\\', '/', dirname($_SERVER['PHP_SELF']));
+    $contact_rel = preg_match('#/pages/[^/]+$#', $dir) ? '../system/contact_developer.php' : (basename($dir) == 'pages' ? 'system/contact_developer.php' : 'pages/system/contact_developer.php');
+    if (file_exists(__DIR__ . '/../pages/system/contact_developer.php')) {
+        header("Location: " . $contact_rel);
         exit();
     } else {
         die("Critical system folder is missing... contact to developer: 03000358189");

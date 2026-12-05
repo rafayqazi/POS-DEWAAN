@@ -1,6 +1,6 @@
 <?php
-require_once '../includes/db.php';
-require_once '../includes/functions.php';
+require_once '../../includes/db.php';
+require_once '../../includes/functions.php';
 
 requireLogin();
 
@@ -56,7 +56,7 @@ foreach($expenses as $e) {
 <head>
     <meta charset="UTF-8">
     <title><?= $report_title ?></title>
-    <link rel="icon" type="image/png" href="../<?= getSetting('business_favicon', 'assets/img/favicon.png') ?>">
+    <link rel="icon" type="image/png" href="../../<?= getSetting('business_favicon', 'assets/img/favicon.png') ?>">
     <style>
         @page { size: auto; margin: 0; }
         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #333; margin: 0; padding: 1.5cm; }

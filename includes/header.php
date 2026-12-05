@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= getSetting('business_name', 'Fashion Shines POS') ?></title>
-    <?php $base = (basename(dirname($_SERVER['PHP_SELF'])) == 'pages') ? '../' : ''; ?>
+    <?php $_dir = str_replace('\\', '/', dirname($_SERVER['PHP_SELF'])); $base = preg_match('#/pages/[^/]+$#', $_dir) ? '../../' : ((basename($_dir) == 'pages') ? '../' : ''); ?>
     <link rel="icon" type="image/png" href="<?= $base . getSetting('business_favicon', 'assets/img/favicon.png') . '?v=' . time() ?>">
     <script src="<?= $base ?>assets/js/tailwind.js"></script>
     <script src="<?= $base ?>assets/js/pagination.js"></script>
@@ -59,6 +59,16 @@
         ::-webkit-scrollbar-thumb { background: #0f766e; border-radius: 10px; }
         ::-webkit-scrollbar-thumb:hover { background: #134e4a; }
         * { scrollbar-width: thin; scrollbar-color: #0f766e #f1f5f9; }
+        @keyframes toastSlideIn {
+            from { opacity: 0; transform: translateY(18px) scale(0.96); }
+            to   { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes toastShrink {
+            from { width: 100%; }
+            to   { width: 0%; }
+        }
+        .toast-enter { animation: toastSlideIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .toast-exit  { opacity: 0; transform: translateY(12px) scale(0.96); transition: all 0.22s ease-in; }
     </style>
 </head>
 <body class="bg-gray-50 text-gray-800 min-h-screen flex flex-col">
@@ -72,8 +82,7 @@
     if ($current_page !== 'lockdown.php') {
         $update_status = getUpdateStatus();
         if ($update_status['available'] && $update_status['overdue']) {
-            $base = (basename(dirname($_SERVER['PHP_SELF'])) == 'pages') ? '../' : '';
-            redirect($base . 'pages/lockdown.php');
+            redirect($base . 'pages/system/lockdown.php');
         }
     }
     ?>
@@ -129,6 +138,12 @@
                                 <a href="<?= $base ?>pages/check_inventory.php" class="flex items-center pl-16 pr-6 py-3 hover:bg-teal-800 transition-colors text-sm <?= basename($_SERVER['PHP_SELF']) == 'check_inventory.php' ? 'text-accent font-bold bg-teal-800/50' : 'text-teal-200' ?>" title="Check Inventory">
                                     <i class="fas fa-search mr-3 text-[10px]"></i>
                                     <span class="sidebar-text">Check Inventory</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="<?= $base ?>pages/dormant_list.php" class="flex items-center pl-16 pr-6 py-3 hover:bg-teal-800 transition-colors text-sm <?= basename($_SERVER['PHP_SELF']) == 'dormant_list.php' ? 'text-accent font-bold bg-teal-800/50' : 'text-teal-200' ?>" title="Dormant List">
+                                    <i class="fas fa-hourglass-half mr-3 text-[10px]"></i>
+                                    <span class="sidebar-text">Dormant List</span>
                                 </a>
                             </li>
                         </ul>
@@ -552,7 +567,7 @@
                     if(icon) icon.classList.add('rotate-180');
                 }
             }
-            if (['inventory.php', 'check_inventory.php'].includes(currentFile)) {
+            if (['inventory.php', 'check_inventory.php', 'dormant_list.php'].includes(currentFile)) {
                 // Ensure dropdown is visible if we are on a child page
                 const dropdown = document.getElementById('inventoryDropdown');
                 if(dropdown) {
@@ -719,6 +734,7 @@
                 <?php if (isRole(['Admin', 'Viewer'])): ?>
                 { name: 'Inventory / Stock', url: 'pages/inventory.php', icon: 'fa-boxes', keywords: 'products items warehouse stock' },
                 { name: 'Check Inventory', url: 'pages/check_inventory.php', icon: 'fa-search', keywords: 'verify search stock look' },
+                { name: 'Dormant List', url: 'pages/dormant_list.php', icon: 'fa-hourglass-half', keywords: 'slow unsold dormant dead stock last sale' },
                 { name: 'Reports & Analytics', url: 'pages/reports.php', icon: 'fa-chart-line', keywords: 'profit loss analysis statistics status' },
                 { name: 'Customers', url: 'pages/customers.php', icon: 'fa-users', keywords: 'clients people buyers' },
                 { name: 'Customer Ledgers', url: 'pages/customer_ledger.php', icon: 'fa-file-invoice-dollar', keywords: 'debt khata recovery balance history' },
@@ -862,4 +878,112 @@
             </div>
         </div>
     </div>
+
+    <!-- Global Toast Container (Bottom-Right) -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-[99999] flex flex-col-reverse gap-3 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none"></div>
+
+    <script>
+        window.showToast = function (message, type = 'success', duration = 4500) {
+            if (!message) return;
+            var container = document.getElementById('toastContainer');
+            if (!container) return;
+
+            var styles = {
+                success: {
+                    border: 'border-emerald-200',
+                    bg: 'bg-white',
+                    iconBg: 'bg-emerald-100 text-emerald-600',
+                    icon: 'fa-check-circle',
+                    title: 'Success',
+                    titleColor: 'text-emerald-800',
+                    bar: 'bg-emerald-500'
+                },
+                error: {
+                    border: 'border-red-200',
+                    bg: 'bg-white',
+                    iconBg: 'bg-red-100 text-red-600',
+                    icon: 'fa-times-circle',
+                    title: 'Error',
+                    titleColor: 'text-red-800',
+                    bar: 'bg-red-500'
+                },
+                warning: {
+                    border: 'border-amber-200',
+                    bg: 'bg-white',
+                    iconBg: 'bg-amber-100 text-amber-600',
+                    icon: 'fa-exclamation-triangle',
+                    title: 'Warning',
+                    titleColor: 'text-amber-800',
+                    bar: 'bg-amber-500'
+                },
+                info: {
+                    border: 'border-teal-200',
+                    bg: 'bg-white',
+                    iconBg: 'bg-teal-100 text-teal-600',
+                    icon: 'fa-info-circle',
+                    title: 'Notice',
+                    titleColor: 'text-teal-800',
+                    bar: 'bg-teal-500'
+                }
+            };
+
+            var cfg = styles[type] || styles.info;
+            var toast = document.createElement('div');
+            toast.className = 'pointer-events-auto relative overflow-hidden rounded-2xl border ' + cfg.border + ' ' + cfg.bg + ' shadow-[0_14px_35px_rgba(15,23,42,0.14)] p-4 pr-9 flex items-start gap-3 toast-enter';
+
+            var iconWrap = document.createElement('div');
+            iconWrap.className = 'w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ' + cfg.iconBg;
+            iconWrap.innerHTML = '<i class="fas ' + cfg.icon + ' text-base"></i>';
+
+            var body = document.createElement('div');
+            body.className = 'min-w-0 flex-1';
+            var titleEl = document.createElement('div');
+            titleEl.className = 'text-xs font-black uppercase tracking-wider ' + cfg.titleColor;
+            titleEl.textContent = cfg.title;
+            var msgEl = document.createElement('div');
+            msgEl.className = 'text-xs font-semibold text-gray-700 mt-0.5 break-words leading-snug';
+            msgEl.textContent = String(message);
+            body.appendChild(titleEl);
+            body.appendChild(msgEl);
+
+            var closeBtn = document.createElement('button');
+            closeBtn.type = 'button';
+            closeBtn.className = 'absolute top-2.5 right-2.5 w-6 h-6 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 flex items-center justify-center transition-colors';
+            closeBtn.innerHTML = '<i class="fas fa-times text-xs"></i>';
+
+            var bar = document.createElement('div');
+            bar.className = 'absolute bottom-0 left-0 h-1 ' + cfg.bar;
+            bar.style.animation = 'toastShrink ' + duration + 'ms linear forwards';
+
+            toast.appendChild(iconWrap);
+            toast.appendChild(body);
+            toast.appendChild(closeBtn);
+            toast.appendChild(bar);
+            container.appendChild(toast);
+
+            var dismissed = false;
+            var dismiss = function () {
+                if (dismissed) return;
+                dismissed = true;
+                toast.classList.add('toast-exit');
+                setTimeout(function () {
+                    if (toast.parentNode) toast.parentNode.removeChild(toast);
+                }, 240);
+            };
+
+            var timer = setTimeout(dismiss, duration);
+            toast.addEventListener('mouseenter', function () {
+                clearTimeout(timer);
+                bar.style.animationPlayState = 'paused';
+            });
+            toast.addEventListener('mouseleave', function () {
+                bar.style.animationPlayState = 'running';
+                timer = setTimeout(dismiss, 1500);
+            });
+            closeBtn.addEventListener('click', function () {
+                clearTimeout(timer);
+                dismiss();
+            });
+        };
+    </script>
 <?php endif; ?>

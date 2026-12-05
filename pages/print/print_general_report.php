@@ -1,6 +1,6 @@
 <?php
-require_once '../includes/db.php';
-require_once '../includes/functions.php';
+require_once '../../includes/db.php';
+require_once '../../includes/functions.php';
 
 requireLogin();
 
@@ -190,7 +190,7 @@ $top_customers = $customer_revenue;
 <head>
     <meta charset="UTF-8">
     <title>Overall Financial Report - <?= $display_range ?></title>
-    <link rel="icon" type="image/png" href="../<?= getSetting('business_favicon', 'assets/img/favicon.png') ?>">
+    <link rel="icon" type="image/png" href="../../<?= getSetting('business_favicon', 'assets/img/favicon.png') ?>">
     <style>
         @page { size: auto; margin: 0; }
         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #fff; margin: 0; padding: 1.5cm; color: #1e293b; }
@@ -229,9 +229,9 @@ $top_customers = $customer_revenue;
         }
     </style>
     <!-- Tailwind for Modal -->
-    <script src="../assets/js/tailwind.js"></script>
+    <script src="../../assets/js/tailwind.js"></script>
     <!-- PDF Generation Library -->
-    <script src="../assets/vendor/html2pdf/html2pdf.bundle.min.js"></script>
+    <script src="../../assets/vendor/html2pdf/html2pdf.bundle.min.js"></script>
 </head>
 <body>
 

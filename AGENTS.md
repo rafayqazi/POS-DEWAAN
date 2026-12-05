@@ -30,10 +30,13 @@ pos-dewaan/
 ├── pages/                  # UI pages (GET/page + inline POST handling)
 │   ├── pos.php             # New sale / checkout (biggest file)
 │   ├── inventory.php       # product CRUD, restock, stock filters, report printing
+│   ├── check_inventory.php # stock movement audit, logs, sales history, per-product profit
+│   ├── dormant_list.php    # dormant/slow-moving products sorted by oldest last sale
 │   ├── sales_history.php customers.php customer_ledger.php dealers.php dealer_ledger.php
 │   ├── restock_history.php return_product.php return_history.php expenses.php reports.php
-│   ├── settings.php backup_restore.php categories.php units.php lockdown.php
-│   └── print_*.php         # dedicated print/PDF views (printBill, print_sales, etc.)
+│   ├── settings.php backup_restore.php categories.php units.php
+│   ├── print/              # dedicated print/PDF views (print_bill, print_sales, etc.)
+│   └── system/             # info/system pages (about_developer, contact_developer, license, lockdown, terms)
 ├── actions/                # POST endpoints called from forms (redirect back after)
 │   └── process_return.php, restock_process.php, save_expense.php, reconcile_stock.php, ...
 ├── data/                   # ALL persistent data as CSV (see schema below)

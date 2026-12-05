@@ -21,6 +21,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('../pages/quick_restock.php');
     }
 
+    // Create New Dealer in dealers.csv if ADD_NEW was selected
+    if ($dealer_id === 'ADD_NEW') {
+        $new_dealer_name = cleanInput($_POST['new_dealer_name'] ?? '');
+        $new_dealer_phone = cleanInput($_POST['new_dealer_phone'] ?? '');
+        $new_dealer_address = cleanInput($_POST['new_dealer_address'] ?? '');
+        if (!empty($new_dealer_name)) {
+            $existing_dealer = null;
+            foreach (readCSV('dealers') as $dlr) {
+                if (strcasecmp(trim($dlr['name'] ?? ''), $new_dealer_name) === 0) {
+                    $existing_dealer = $dlr;
+                    break;
+                }
+            }
+            if ($existing_dealer) {
+                $dealer_id = $existing_dealer['id'];
+            } else {
+                $did = insertCSV('dealers', [
+                    'name'       => $new_dealer_name,
+                    'phone'      => $new_dealer_phone,
+                    'address'    => $new_dealer_address,
+                    'created_at' => date('Y-m-d H:i:s')
+                ]);
+                $dealer_id = $did ?: 'OPEN_MARKET';
+            }
+        } else {
+            $dealer_id = 'OPEN_MARKET';
+        }
+    }
+
     // 1. Transactional Update of Product (AVCO & Stock)
     $restock_log_data = []; // To capture data for the log
     

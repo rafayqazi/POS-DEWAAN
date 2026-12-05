@@ -10,14 +10,13 @@ if (!hasPermission('add_sale')) die("Unauthorized Access");
 // that redirect() can send HTTP Location headers cleanly (PRG pattern)
 // ─────────────────────────────────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['checkout'])) {
-    $customer_id = !empty($_POST['customer_id']) ? $_POST['customer_id'] : '';
-    if ($customer_id == 'NEW') {
-        $customer_id = insertCSV('customers', [
-            'name' => cleanInput($_POST['new_customer_name']),
-            'phone' => cleanInput($_POST['new_customer_phone']),
-            'address' => cleanInput($_POST['new_customer_address']),
-            'created_at' => date('Y-m-d H:i:s')
-        ]);
+    $customer_id = !empty($_POST['customer_id']) ? cleanInput($_POST['customer_id']) : '';
+    $new_customer_name = trim(cleanInput($_POST['new_customer_name'] ?? ''));
+    $new_customer_phone = trim(cleanInput($_POST['new_customer_phone'] ?? ''));
+    $new_customer_address = trim(cleanInput($_POST['new_customer_address'] ?? ''));
+
+    if ($customer_id === 'NEW' && $new_customer_name === '') {
+        redirect("pos.php?error=" . urlencode("Please enter the new customer's name."));
     }
 
     $items = json_decode($_POST['cart_data'], true);
@@ -58,6 +57,19 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['checkout'])) {
         $err = !empty($error_items) ? "Stock limit exceeded for: " . implode(', ', $error_items) : "Database transaction failed.";
         redirect("pos.php?error=" . urlencode($err));
     } else if ($items) {
+        if ($customer_id === 'NEW') {
+            $new_cust_id = insertCSV('customers', [
+                'name' => $new_customer_name,
+                'phone' => $new_customer_phone,
+                'address' => $new_customer_address,
+                'created_at' => date('Y-m-d H:i:s')
+            ]);
+            if (!$new_cust_id) {
+                redirect("pos.php?error=" . urlencode("Failed to save new customer. Please try again."));
+            }
+            $customer_id = $new_cust_id;
+        }
+
         $sale_date = !empty($_POST['sale_date']) ? $_POST['sale_date'] . ' ' . date('H:i:s') : date('Y-m-d H:i:s');
         $sale_id = insertCSV('sales', [
             'customer_id' => $customer_id,
@@ -340,7 +352,8 @@ $units = readCSV('units');
                 <!-- Conditional Fields -->
                 <div id="newCustomerFields" class="hidden p-2 bg-gray-100 rounded border border-gray-200 space-y-2">
                     <input type="text" name="new_customer_name" id="new_customer_name" placeholder="Full Name *" class="w-full p-1.5 text-xs border border-gray-300 rounded focus:border-teal-500 outline-none">
-                    <input type="text" name="new_customer_phone" placeholder="Phone" class="w-full p-1.5 text-xs border border-gray-300 rounded focus:border-teal-500 outline-none">
+                    <input type="text" name="new_customer_phone" id="new_customer_phone" placeholder="Phone (Optional)" class="w-full p-1.5 text-xs border border-gray-300 rounded focus:border-teal-500 outline-none">
+                    <input type="text" name="new_customer_address" id="new_customer_address" placeholder="Address (Optional)" class="w-full p-1.5 text-xs border border-gray-300 rounded focus:border-teal-500 outline-none">
                 </div>
 
                 <!-- Amount Paid -->
@@ -797,6 +810,7 @@ function handleCustomerChange(val) {
     if (val === 'NEW') {
         fields.classList.remove('hidden');
         document.getElementById('new_customer_name').required = true;
+        setTimeout(() => document.getElementById('new_customer_name').focus(), 60);
     } else {
         fields.classList.add('hidden');
         document.getElementById('new_customer_name').required = false;
@@ -837,6 +851,14 @@ document.getElementById('checkoutForm').onsubmit = function(e) {
     
     const method = document.getElementById('paymentMethod').value;
     const cust = document.getElementById('customerSelect').value;
+    if (cust === 'NEW') {
+        const newCustName = (document.getElementById('new_customer_name').value || '').trim();
+        if (!newCustName) {
+            showAlert("Please enter the new customer's name.", "Customer Name Required");
+            document.getElementById('new_customer_name').focus();
+            return false;
+        }
+    }
     const dueDate = document.getElementById('dueDate').value;
     const totalAmount = parseInt(document.getElementById('inputTotal').value) || 0;
     const paidAmount = parseInt(document.getElementById('paidAmount').value) || 0;
@@ -1009,7 +1031,7 @@ document.getElementById('customerSearchInput').addEventListener('keydown', funct
     // Clean the URL first so refresh won't re-show this popup
     history.replaceState(null, '', 'pos.php');
     showConfirm("Sale #<?= $flash_success_sale_id ?> recorded successfully! Do you want to print the bill?", () => {
-        window.open('print_bill.php?id=<?= $flash_success_sale_id ?>', '_blank');
+        window.open('print/print_bill.php?id=<?= $flash_success_sale_id ?>', '_blank');
     }, "Print Receipt?");
 </script>
 <?php elseif ($flash_error): ?>

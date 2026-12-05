@@ -53,10 +53,11 @@ foreach ($_all_dealer_returns as $_dr) {
     $_log_out[$pid] = ($_log_out[$pid] ?? 0) + (float)$_dr['quantity'] * getBaseMultiplier($dru, $_p_map[$pid]);
 }
 
-// Attach log-based stock to each product
+// Attach log-based stock + preformatted badge HTML to each product
 foreach ($products as &$_p) {
     $pid = $_p['id'];
     $_p['_log_stock'] = ($_log_in[$pid] ?? 0) - ($_log_out[$pid] ?? 0);
+    $_p['_stock_html'] = formatStockHierarchy($_p['_log_stock'], $_p);
 }
 unset($_p);
 // ─────────────────────────────────────────────────────────────────────────────
@@ -86,71 +87,26 @@ if (!empty($auto_open_id)) {
     </div>
 
     <!-- Search Section -->
-    <div class="mb-8 sticky top-0 z-20 bg-gray-50/80 backdrop-blur-md py-4 rounded-3xl">
+    <div class="mb-8 sticky top-0 z-20 bg-gray-50/95 py-4 rounded-3xl">
         <div class="relative group">
             <span class="absolute inset-y-0 left-0 flex items-center pl-5 text-gray-400 group-focus-within:text-teal-500 transition-colors">
                 <i class="fas fa-search text-xl"></i>
             </span>
             <input type="text" id="restockSearch" autofocus 
                    placeholder="Search products by name or category..." 
-                   class="w-full pl-14 pr-6 py-5 bg-white border-2 border-transparent focus:border-teal-500 rounded-[2rem] shadow-xl outline-none text-lg font-medium transition-all placeholder:text-gray-300"
+                   class="w-full pl-14 pr-6 py-5 bg-white border-2 border-transparent focus:border-teal-500 rounded-[2rem] shadow-lg outline-none text-lg font-medium transition-colors placeholder:text-gray-300"
                    oninput="filterRestockProducts()">
         </div>
     </div>
 
-    <!-- Products Grid -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6" id="productGrid">
-        <?php foreach($products as $p): ?>
-            <div class="product-card bg-white rounded-[2rem] p-6 shadow-md border border-gray-100 hover:shadow-2xl hover:-translate-y-2 transition-all cursor-pointer group relative overflow-hidden"
-                 data-name="<?= strtolower(htmlspecialchars($p['name'])) ?>"
-                 data-category="<?= strtolower(htmlspecialchars($p['category'])) ?>"
-                 onclick='openRestockModal(<?= htmlspecialchars(json_encode($p), ENT_QUOTES, "UTF-8") ?>)'
-                 data-log-stock="<?= $p['_log_stock'] ?>">
-                
-                <div class="flex justify-between items-start mb-4">
-                    <div class="p-4 bg-teal-50 text-teal-600 rounded-2xl group-hover:bg-teal-600 group-hover:text-white transition-colors">
-                        <i class="fas fa-box text-2xl"></i>
-                    </div>
-                    <div class="text-right">
-                        <span class="text-[10px] font-black uppercase tracking-widest text-gray-400 block mb-1">Stock Level</span>
-                        <?php
-                            $logStock = $p['_log_stock'];
-                            $badgeClass = $logStock < 0 ? 'bg-red-50 text-red-600' : ($logStock < 10 ? 'bg-amber-50 text-amber-600' : 'bg-green-50 text-green-600');
-                        ?>
-                        <span class="px-3 py-1 rounded-full text-xs font-bold <?= $badgeClass ?>">
-                            <?= formatStockHierarchy($logStock, $p) ?>
-                        </span>
-                    </div>
-                </div>
+    <!-- Products Grid (rendered incrementally in JS for fast load on low-spec devices) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6" id="productGrid"></div>
 
-                <div class="mb-4">
-                    <h3 class="text-lg font-bold text-gray-800 leading-tight group-hover:text-teal-600 transition-colors mb-1">
-                        <?= htmlspecialchars($p['name']) ?>
-                    </h3>
-                    <span class="text-xs font-bold text-teal-500 uppercase tracking-wider bg-teal-50 px-2 py-0.5 rounded">
-                        <?= htmlspecialchars($p['category']) ?>
-                    </span>
-                </div>
-
-                <div class="grid grid-cols-2 gap-2 mt-auto border-t border-gray-50 pt-4">
-                    <div>
-                        <span class="text-[9px] font-bold text-gray-400 uppercase block">Buy Rate</span>
-                        <span class="text-sm font-bold text-gray-700"><?= formatCurrency($p['buy_price']) ?></span>
-                    </div>
-                    <div>
-                        <span class="text-[9px] font-bold text-gray-400 uppercase block">Sell Rate</span>
-                        <span class="text-sm font-bold text-teal-600"><?= formatCurrency($p['sell_price']) ?></span>
-                    </div>
-                </div>
-
-                <!-- Hover Effect Overlay -->
-                <div class="absolute bottom-0 right-0 p-4 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <div class="w-10 h-10 bg-teal-600 text-white rounded-xl flex items-center justify-center shadow-lg transform translate-y-4 group-hover:translate-y-0 transition-transform duration-300">
-                        <i class="fas fa-plus"></i>
-                    </div>
-                </div>
-            </div>
-        <?php endforeach; ?>
+    <!-- Load More Button -->
+    <div id="loadMoreWrap" class="hidden mt-8 text-center">
+        <button type="button" onclick="loadMoreRestockProducts()" class="bg-white hover:bg-teal-50 text-teal-700 border border-teal-200 px-8 py-3 rounded-2xl font-bold shadow-sm transition-colors">
+            <i class="fas fa-chevron-down mr-2"></i> Load More Products (<span id="remainingCount">0</span> remaining)
+        </button>
     </div>
 
     <!-- Empty State -->
@@ -329,10 +285,18 @@ if (!empty($auto_open_id)) {
                                 </div>
                                 <input type="hidden" name="dealer_id" id="dealerSelect" value="OPEN_MARKET">
                             </div>
-                            <div id="new_dealer_input_container" class="hidden">
+                            <div id="new_dealer_input_container" class="hidden space-y-2 mt-2">
                                 <input type="text" name="new_dealer_name" id="new_dealer_name" 
                                        class="w-full rounded-xl border-teal-300 border-2 px-4 py-3 focus:border-teal-500 outline-none font-bold placeholder:text-gray-300 text-sm" 
-                                       placeholder="Business Name *">
+                                       placeholder="Dealer / Business Name *">
+                                <div class="grid grid-cols-2 gap-2">
+                                    <input type="text" name="new_dealer_phone" id="new_dealer_phone" 
+                                           class="w-full rounded-xl border-gray-200 border-2 px-3 py-2.5 focus:border-teal-500 outline-none font-medium placeholder:text-gray-300 text-xs" 
+                                           placeholder="Phone (Optional)">
+                                    <input type="text" name="new_dealer_address" id="new_dealer_address" 
+                                           class="w-full rounded-xl border-gray-200 border-2 px-3 py-2.5 focus:border-teal-500 outline-none font-medium placeholder:text-gray-300 text-xs" 
+                                           placeholder="Address (Optional)">
+                                </div>
                             </div>
                             
                             <!-- Calculation Summary -->
@@ -434,29 +398,115 @@ if (!empty($auto_open_id)) {
 </div>
 
 <script>
-    function filterRestockProducts() {
-        const term = document.getElementById('restockSearch').value.toLowerCase();
-        const cards = document.querySelectorAll('.product-card');
-        let visibleCount = 0;
+    var restockProducts = <?= json_encode(array_values($products), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>;
+    var restockProductsById = {};
+    restockProducts.forEach(function(p) { restockProductsById[String(p.id)] = p; });
 
-        cards.forEach(card => {
-            const name = card.getAttribute('data-name');
-            const category = card.getAttribute('data-category');
-            
-            if (name.includes(term) || category.includes(term)) {
-                card.style.display = 'block';
-                visibleCount++;
-            } else {
-                card.style.display = 'none';
-            }
-        });
+    var RESTOCK_PAGE_SIZE = 48;
+    var restockFiltered = restockProducts;
+    var restockRenderedCount = 0;
 
-        document.getElementById('emptyState').classList.toggle('hidden', visibleCount > 0);
-        document.getElementById('productGrid').classList.toggle('hidden', visibleCount === 0);
+    function escapeRestockHtml(str) {
+        return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
-    let activeProductFactors = { f2: 1, f3: 1, unit: '' };
-    let currentDealerBalance = 0;
+    function formatRs(val) {
+        var n = Math.round(parseFloat(val) || 0);
+        return 'Rs. ' + n.toLocaleString();
+    }
+
+    function buildProductCardHtml(p) {
+        var logStock = parseFloat(p._log_stock) || 0;
+        var badgeClass = logStock < 0 ? 'bg-red-50 text-red-600' : (logStock < 10 ? 'bg-amber-50 text-amber-600' : 'bg-green-50 text-green-600');
+        var idEsc = escapeRestockHtml(p.id);
+        return '<div class="product-card bg-white rounded-[2rem] p-6 shadow-sm border border-gray-100 hover:shadow-lg transition-shadow cursor-pointer group relative overflow-hidden" onclick="openRestockModalById(\'' + idEsc + '\')">' +
+            '<div class="flex justify-between items-start mb-4">' +
+                '<div class="p-4 bg-teal-50 text-teal-600 rounded-2xl group-hover:bg-teal-600 group-hover:text-white transition-colors"><i class="fas fa-box text-2xl"></i></div>' +
+                '<div class="text-right">' +
+                    '<span class="text-[10px] font-black uppercase tracking-widest text-gray-400 block mb-1">Stock Level</span>' +
+                    '<span class="px-3 py-1 rounded-full text-xs font-bold ' + badgeClass + '">' + (p._stock_html || '0') + '</span>' +
+                '</div>' +
+            '</div>' +
+            '<div class="mb-4">' +
+                '<h3 class="text-lg font-bold text-gray-800 leading-tight group-hover:text-teal-600 transition-colors mb-1">' + escapeRestockHtml(p.name) + '</h3>' +
+                '<span class="text-xs font-bold text-teal-500 uppercase tracking-wider bg-teal-50 px-2 py-0.5 rounded">' + escapeRestockHtml(p.category) + '</span>' +
+            '</div>' +
+            '<div class="grid grid-cols-2 gap-2 mt-auto border-t border-gray-50 pt-4">' +
+                '<div><span class="text-[9px] font-bold text-gray-400 uppercase block">Buy Rate</span><span class="text-sm font-bold text-gray-700">' + formatRs(p.buy_price) + '</span></div>' +
+                '<div><span class="text-[9px] font-bold text-gray-400 uppercase block">Sell Rate</span><span class="text-sm font-bold text-teal-600">' + formatRs(p.sell_price) + '</span></div>' +
+            '</div>' +
+            '<div class="absolute bottom-0 right-0 p-4 opacity-0 group-hover:opacity-100 transition-opacity">' +
+                '<div class="w-10 h-10 bg-teal-600 text-white rounded-xl flex items-center justify-center shadow-md"><i class="fas fa-plus"></i></div>' +
+            '</div>' +
+        '</div>';
+    }
+
+    function renderRestockBatch(reset) {
+        var grid = document.getElementById('productGrid');
+        var empty = document.getElementById('emptyState');
+        var loadMoreWrap = document.getElementById('loadMoreWrap');
+        var remainingSpan = document.getElementById('remainingCount');
+        if (!grid) return;
+
+        if (reset) {
+            grid.innerHTML = '';
+            restockRenderedCount = 0;
+        }
+
+        if (restockFiltered.length === 0) {
+            grid.classList.add('hidden');
+            empty.classList.remove('hidden');
+            loadMoreWrap.classList.add('hidden');
+            return;
+        }
+
+        grid.classList.remove('hidden');
+        empty.classList.add('hidden');
+
+        var nextEnd = Math.min(restockRenderedCount + RESTOCK_PAGE_SIZE, restockFiltered.length);
+        var html = '';
+        for (var i = restockRenderedCount; i < nextEnd; i++) {
+            html += buildProductCardHtml(restockFiltered[i]);
+        }
+        grid.insertAdjacentHTML('beforeend', html);
+        restockRenderedCount = nextEnd;
+
+        var remaining = restockFiltered.length - restockRenderedCount;
+        if (remaining > 0) {
+            remainingSpan.textContent = remaining;
+            loadMoreWrap.classList.remove('hidden');
+        } else {
+            loadMoreWrap.classList.add('hidden');
+        }
+    }
+
+    function loadMoreRestockProducts() {
+        renderRestockBatch(false);
+    }
+
+    function openRestockModalById(id) {
+        var p = restockProductsById[String(id)];
+        if (p) openRestockModal(p);
+    }
+
+    function filterRestockProducts() {
+        var term = (document.getElementById('restockSearch').value || '').toLowerCase();
+        if (!term) {
+            restockFiltered = restockProducts;
+        } else {
+            restockFiltered = restockProducts.filter(function(p) {
+                return (p.name && p.name.toLowerCase().indexOf(term) !== -1) ||
+                       (p.category && p.category.toLowerCase().indexOf(term) !== -1);
+            });
+        }
+        renderRestockBatch(true);
+    }
+
+    // Initial render
+    renderRestockBatch(true);
+
+    var activeProductFactors = { f2: 1, f3: 1, unit: '' };
+    var currentDealerBalance = 0;
 
     /**
      * Logic to safely open and populate the restock modal
@@ -697,7 +747,7 @@ if (!empty($auto_open_id)) {
     /**
      * Unit Hierarchy Core (Shared Logic)
      */
-    const availableUnits = <?= json_encode($units) ?>;
+    var availableUnits = <?= json_encode($units) ?>;
 
     function getUnitHierarchyJS(unitName) {
         if (!unitName) return [];
@@ -909,6 +959,16 @@ if (!empty($auto_open_id)) {
         if (qty <= 0) {
             alert("Please enter a valid quantity of inventory to add.");
             return;
+        }
+
+        const dealerId = document.getElementById('dealerSelect').value;
+        if (dealerId === 'ADD_NEW') {
+            const newDealerName = (document.getElementById('new_dealer_name').value || '').trim();
+            if (!newDealerName) {
+                alert("Please enter the new dealer's name.");
+                document.getElementById('new_dealer_name').focus();
+                return;
+            }
         }
 
         // Overpayment Double Check

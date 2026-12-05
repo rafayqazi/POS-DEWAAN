@@ -1,6 +1,6 @@
 <?php
-require_once '../includes/db.php';
-require_once '../includes/functions.php';
+require_once '../../includes/db.php';
+require_once '../../includes/functions.php';
 
 requireLogin();
 
@@ -136,7 +136,7 @@ foreach ($products as $p) {
 <head>
     <meta charset="UTF-8">
     <title>Inventory Movement Report - <?= $display_range ?></title>
-    <link rel="icon" type="image/png" href="../<?= getSetting('business_favicon', 'assets/img/favicon.png') ?>">
+    <link rel="icon" type="image/png" href="../../<?= getSetting('business_favicon', 'assets/img/favicon.png') ?>">
     <style>
         @page { size: auto; margin: 0; }
         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #fff; margin: 0; padding: 1.5cm; color: #1e293b; }

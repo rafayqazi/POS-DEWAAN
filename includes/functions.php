@@ -664,19 +664,33 @@ function getBaseMultiplier($unit_id_or_name, $product = null) {
  */
 function getUnitHierarchy($unit_id_or_name) {
     if (!$unit_id_or_name) return [];
-    $units = readCSV('units');
+    static $units_cache = null;
+    static $chain_cache = [];
+
+    $cache_key = strtolower((string)$unit_id_or_name);
+    if (isset($chain_cache[$cache_key])) {
+        return $chain_cache[$cache_key];
+    }
+
+    if ($units_cache === null) {
+        $units_cache = readCSV('units');
+    }
+    $units = $units_cache;
     $chain = [];
     
     // Find the starting unit
     $current = null;
     foreach ($units as $u) {
-        if ($u['id'] == $unit_id_or_name || strtolower($u['name']) == strtolower($unit_id_or_name)) {
+        if ($u['id'] == $unit_id_or_name || strtolower($u['name']) == $cache_key) {
             $current = $u;
             break;
         }
     }
     
-    if (!$current) return [];
+    if (!$current) {
+        $chain_cache[$cache_key] = [];
+        return [];
+    }
     
     // Build chain downwards
     // Since it's a linear chain in units.csv: parent_id links
@@ -691,6 +705,7 @@ function getUnitHierarchy($unit_id_or_name) {
     };
     
     $buildChain($current);
+    $chain_cache[$cache_key] = $chain;
     return $chain;
 }
 

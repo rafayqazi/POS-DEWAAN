@@ -1,12 +1,12 @@
 <?php
-require_once '../includes/db.php';
-require_once '../includes/functions.php';
+require_once '../../includes/db.php';
+require_once '../../includes/functions.php';
 
 requireLogin();
 
 $update_status = getUpdateStatus();
 if (!$update_status['available'] || !$update_status['overdue']) {
-    redirect('../index.php');
+    redirect('../../index.php');
 }
 ?>
 <!DOCTYPE html>
@@ -15,9 +15,9 @@ if (!$update_status['available'] || !$update_status['overdue']) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>System Locked - Update Required</title>
-    <link rel="icon" type="image/png" href="../<?= getSetting('business_favicon', 'assets/img/favicon.png') ?>">
-    <script src="../assets/js/tailwind.js"></script>
-    <link rel="stylesheet" href="../assets/css/all.min.css">
+    <link rel="icon" type="image/png" href="../../<?= getSetting('business_favicon', 'assets/img/favicon.png') ?>">
+    <script src="../../assets/js/tailwind.js"></script>
+    <link rel="stylesheet" href="../../assets/css/all.min.css">
     <style>
         .animate-float { animation: float 6s ease-in-out infinite; }
         @keyframes float {

@@ -1,6 +1,6 @@
 <?php
-require_once '../includes/db.php';
-require_once '../includes/functions.php';
+require_once '../../includes/db.php';
+require_once '../../includes/functions.php';
 
 requireLogin();
 
@@ -63,8 +63,8 @@ $pdf_filename = "Invoice_#{$sale_id}_{$cust_name}_{$sale_date}.pdf";
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Invoice #<?= $sale_id ?></title>
-    <link rel="icon" type="image/png" href="../<?= getSetting('business_favicon', 'assets/img/favicon.png') ?>">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="icon" type="image/png" href="../../<?= getSetting('business_favicon', 'assets/img/favicon.png') ?>">
+    <link rel="stylesheet" href="../../assets/css/all.min.css">
     <style>
         @page { 
             size: A4; 
@@ -368,7 +368,7 @@ $pdf_filename = "Invoice_#{$sale_id}_{$cust_name}_{$sale_date}.pdf";
         </div>
     </div>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="../../assets/vendor/html2pdf/html2pdf.bundle.min.js"></script>
     <script>
     function downloadPDF() {
         const element = document.getElementById('invoiceContent');

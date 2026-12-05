@@ -115,7 +115,7 @@ usort($customers, function($a, $b) {
                 </div>
             </div>
             <?php if ($return_id): ?>
-                <a href="print_return.php?id=<?= $return_id ?>" target="_blank" class="px-6 py-2 bg-teal-600 text-white font-black rounded-xl hover:bg-teal-700 transition shadow-lg shadow-teal-900/20 flex items-center gap-2 text-xs">
+                <a href="print/print_return.php?id=<?= $return_id ?>" target="_blank" class="px-6 py-2 bg-teal-600 text-white font-black rounded-xl hover:bg-teal-700 transition shadow-lg shadow-teal-900/20 flex items-center gap-2 text-xs">
                     <i class="fas fa-print"></i> PRINT RETURN RECEIPT
                 </a>
             <?php endif; ?>

@@ -531,7 +531,7 @@ sort($categories);
         const from = document.getElementById('filterFrom').value;
         const to = document.getElementById('filterTo').value;
         
-        let url = `print_expenses.php?_t=${Date.now()}`;
+        let url = `print/print_expenses.php?_t=${Date.now()}`;
         if (cat) url += `&category=${encodeURIComponent(cat)}`;
         if (from) url += `&from=${from}`;
         if (to) url += `&to=${to}`;

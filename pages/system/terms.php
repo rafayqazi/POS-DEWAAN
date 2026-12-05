@@ -1,6 +1,6 @@
 <?php
-require_once 'includes/db.php';
-require_once 'includes/functions.php';
+require_once '../../includes/db.php';
+require_once '../../includes/functions.php';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -8,8 +8,8 @@ require_once 'includes/functions.php';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Terms & Conditions - <?= getSetting('business_name', 'Fashion Shines') ?></title>
-    <link rel="icon" type="image/png" href="assets/img/favicon.png">
-    <script src="assets/js/tailwind.js"></script>
+    <link rel="icon" type="image/png" href="../../assets/img/favicon.png">
+    <script src="../../assets/js/tailwind.js"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -23,8 +23,8 @@ require_once 'includes/functions.php';
             }
         }
     </script>
-    <link href="assets/vendor/inter-font/inter.css" rel="stylesheet">
-    <link rel="stylesheet" href="assets/css/all.min.css">
+    <link href="../../assets/vendor/inter-font/inter.css" rel="stylesheet">
+    <link rel="stylesheet" href="../../assets/css/all.min.css">
     <style>
         body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
         .license-card {
@@ -108,7 +108,7 @@ require_once 'includes/functions.php';
         <div class="space-y-6">
             <div class="developer-box p-6 shadow-xl">
                  <div class="flex flex-col items-center mb-6">
-                    <img src="assets/img/developer.jpg" alt="Developer" class="w-24 h-24 rounded-full border-4 border-white/20 mb-4 object-cover object-top">
+                    <img src="../../assets/img/developer.jpg" alt="Developer" class="w-24 h-24 rounded-full border-4 border-white/20 mb-4 object-cover object-top">
                     <h3 class="font-bold text-lg">Abdul Rafay</h3>
                     <p class="text-teal-300 text-xs uppercase font-bold">Software Architect</p>
                 </div>
@@ -136,7 +136,7 @@ require_once 'includes/functions.php';
                 </div>
             </div>
             
-            <a href="login.php" class="block w-full py-4 bg-gray-800 text-white text-center rounded-2xl font-bold hover:bg-black transition-all shadow-lg active:scale-95">
+            <a href="../../login.php" class="block w-full py-4 bg-gray-800 text-white text-center rounded-2xl font-bold hover:bg-black transition-all shadow-lg active:scale-95">
                 <i class="fas fa-arrow-left mr-2"></i> Back to Login
             </a>
         </div>

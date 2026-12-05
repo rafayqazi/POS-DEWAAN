@@ -371,7 +371,7 @@ function openGeneralReportWithFilters() {
     const from = '<?= $_GET['from'] ?? '' ?>';
     const to = '<?= $_GET['to'] ?? '' ?>';
     
-    let url = `print_general_report.php?range=${range}`;
+    let url = `print/print_general_report.php?range=${range}`;
     if (range === 'custom') {
         url += `&from=${from}&to=${to}`;
     }
@@ -1222,7 +1222,7 @@ function printReturnReport() {
             <h3 class="font-bold">Select Report Period</h3>
             <button onclick="closeGeneralReportModal()" class="text-white/80 hover:text-white"><i class="fas fa-times"></i></button>
         </div>
-        <form action="print_general_report.php" target="_blank" method="GET" class="p-8 space-y-6">
+        <form action="print/print_general_report.php" target="_blank" method="GET" class="p-8 space-y-6">
             <div>
                 <label class="block text-[10px] font-bold text-gray-400 uppercase mb-2">Time Period</label>
                 <select name="range" id="reportRangeSelect" onchange="toggleReportCustomDates()" class="w-full bg-gray-50 border border-gray-100 p-3 rounded-xl text-sm font-bold text-gray-700 outline-none focus:ring-2 focus:ring-teal-500/20">

@@ -1,11 +1,11 @@
 <?php
-require_once '../includes/db.php';
-require_once '../includes/functions.php';
+require_once '../../includes/db.php';
+require_once '../../includes/functions.php';
 
 requireLogin();
 
 $pageTitle = "Software License";
-include '../includes/header.php';
+include '../../includes/header.php';
 ?>
 
 <style>
@@ -40,7 +40,7 @@ include '../includes/header.php';
         <div class="relative group">
             <div class="absolute -inset-1 bg-gradient-to-r from-teal-500 to-accent rounded-full blur opacity-25 group-hover:opacity-50 transition duration-1000 group-hover:duration-200"></div>
             <div class="relative">
-                <img src="../assets/img/developer.jpg" alt="Developer" class="w-40 h-40 rounded-full object-cover object-top border-4 border-white shadow-2xl">
+                <img src="../../assets/img/developer.jpg" alt="Developer" class="w-40 h-40 rounded-full object-cover object-top border-4 border-white shadow-2xl">
                 <div class="absolute bottom-1 right-2 bg-accent text-white w-10 h-10 rounded-full flex items-center justify-center border-4 border-white shadow-lg">
                     <i class="fas fa-check-circle text-lg"></i>
                 </div>
@@ -151,6 +151,6 @@ include '../includes/header.php';
 </div>
 
 <?php 
-include '../includes/footer.php';
+include '../../includes/footer.php';
 echo '</main></div></body></html>'; 
 ?>

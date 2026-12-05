@@ -1,6 +1,6 @@
 <?php
-require_once '../includes/db.php';
-require_once '../includes/functions.php';
+require_once '../../includes/db.php';
+require_once '../../includes/functions.php';
 
 requireLogin();
 
@@ -57,7 +57,7 @@ $business_phone = getSetting('business_phone', '0300-0000000');
 $cust_name = $customer ? $customer['name'] : 'Walk-in';
 $sale_date = date('d-M-Y', strtotime($sale['sale_date']));
 $pdf_filename = "{$cust_name} , Receipt_#{$sale_id} , {$sale_date}.pdf";
-?>update dicount
+?>
 <!DOCTYPE html>
 <html lang="en">
 
@@ -65,7 +65,7 @@ $pdf_filename = "{$cust_name} , Receipt_#{$sale_id} , {$sale_date}.pdf";
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Receipt #<?= $sale_id ?></title>
-    <link rel="icon" type="image/png" href="../<?= getSetting('business_favicon', 'assets/img/favicon.png') ?>">
+    <link rel="icon" type="image/png" href="../../<?= getSetting('business_favicon', 'assets/img/favicon.png') ?>">
     <style>
         @page {
             size: 80mm auto;
@@ -450,7 +450,7 @@ $pdf_filename = "{$cust_name} , Receipt_#{$sale_id} , {$sale_date}.pdf";
     </div>
 
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="../../assets/vendor/html2pdf/html2pdf.bundle.min.js"></script>
     <script>
         function downloadPDF() {
             const element = document.getElementById('receiptContent');

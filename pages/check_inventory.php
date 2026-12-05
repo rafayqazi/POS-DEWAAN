@@ -503,6 +503,9 @@ function renderInventory() {
                         <button onclick="showIssuingHistory('${p.id}')" class="px-3 py-1.5 bg-orange-50 text-orange-600 rounded-lg text-xs font-bold hover:bg-orange-600 hover:text-white transition shadow-sm border border-orange-100 flex items-center gap-1.5 whitespace-nowrap">
                             <i class="fas fa-shopping-bag"></i> Sales History
                         </button>
+                        <button onclick="showProductProfit('${p.id}')" class="px-3 py-1.5 bg-emerald-50 text-emerald-600 rounded-lg text-xs font-bold hover:bg-emerald-600 hover:text-white transition shadow-sm border border-emerald-100 flex items-center gap-1.5 whitespace-nowrap">
+                            <i class="fas fa-chart-line"></i> Profit
+                        </button>
                     </div>
                 </td>
             </tr>
@@ -583,7 +586,7 @@ function printInventoryReport() {
     const search = document.getElementById('invSearch').value;
     const expiry = document.getElementById('invExpiry').value;
     
-    const url = `print_inventory_report.php?from=${from}&to=${to}&category=${encodeURIComponent(cat)}&search=${encodeURIComponent(search)}&expiry=${expiry}`;
+    const url = `print/print_inventory_report.php?from=${from}&to=${to}&category=${encodeURIComponent(cat)}&search=${encodeURIComponent(search)}&expiry=${expiry}`;
     window.open(url, '_blank');
 }
 
@@ -1336,7 +1339,7 @@ window.onload = function() { setQuickRange(); };
         const printContent = document.getElementById('printIssuingContainer').innerHTML;
         const printWindow = window.open('', '_blank');
         printWindow.document.write('<html><head><title>Issuing History - ' + modalTitle + '</title>');
-        printWindow.document.write('<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">');
+        printWindow.document.write('<link rel="stylesheet" href="' + new URL('../assets/css/all.min.css', window.location.href).href + '">');
         printWindow.document.write('</head><body>');
         printWindow.document.write(printContent);
         printWindow.document.write('</body></html>');
@@ -1346,6 +1349,318 @@ window.onload = function() { setQuickRange(); };
 
     document.getElementById('issuingHistoryModal').addEventListener('click', function(e) {
         if (e.target === this) closeIssuingModal();
+    });
+</script>
+
+<!-- Product Profit Analysis Modal -->
+<div id="productProfitModal" class="fixed inset-0 bg-black/60 backdrop-blur-md hidden z-[100] items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-[2.5rem] shadow-2xl max-w-5xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+        <!-- Header -->
+        <div class="sticky top-0 bg-white p-6 md:p-8 border-b border-gray-100 flex items-center justify-between gap-4 z-10">
+            <div class="min-w-0">
+                <h3 class="text-2xl font-black text-gray-800 tracking-tight truncate" id="profitModalTitle">Product Profit</h3>
+                <div class="flex items-center mt-1">
+                    <span class="h-2 w-2 rounded-full bg-emerald-500 mr-2"></span>
+                    <p class="text-[10px] text-gray-400 font-bold uppercase tracking-[0.2em]" id="profitModalSubtitle">Lifetime Per-Sale Profit Breakdown</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3 shrink-0">
+                <button onclick="printProductProfit()" class="w-11 h-11 flex items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white transition-all shadow-sm border border-emerald-100" title="Print Profit Report">
+                    <i class="fas fa-print"></i>
+                </button>
+                <button onclick="closeProductProfitModal()" class="w-11 h-11 flex items-center justify-center rounded-2xl bg-gray-50 text-gray-400 hover:bg-red-50 hover:text-red-500 transition-all shadow-sm border border-gray-100" title="Close">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Body -->
+        <div class="overflow-y-auto p-6 md:p-8 space-y-6 flex-1">
+            <!-- Summary KPI Grid -->
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+                <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl">
+                    <div class="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Net Qty Sold</div>
+                    <div class="text-base font-black text-slate-800" id="profitTotalQty">0</div>
+                    <div class="text-[10px] text-slate-400 font-bold mt-0.5" id="profitSalesCount">0 sales</div>
+                </div>
+                <div class="p-4 bg-teal-50 border border-teal-100 rounded-2xl">
+                    <div class="text-[9px] font-black text-teal-500 uppercase tracking-widest mb-1">Total Revenue</div>
+                    <div class="text-base font-black text-teal-700" id="profitTotalRevenue">Rs. 0</div>
+                    <div class="text-[10px] text-teal-500 font-bold mt-0.5">Net of returns</div>
+                </div>
+                <div class="p-4 bg-orange-50 border border-orange-100 rounded-2xl">
+                    <div class="text-[9px] font-black text-orange-500 uppercase tracking-widest mb-1">Total Cost</div>
+                    <div class="text-base font-black text-orange-700" id="profitTotalCost">Rs. 0</div>
+                    <div class="text-[10px] text-orange-500 font-bold mt-0.5">Buy / AVCO basis</div>
+                </div>
+                <div class="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl" id="profitTotalBox">
+                    <div class="text-[9px] font-black text-emerald-600 uppercase tracking-widest mb-1">Total Profit</div>
+                    <div class="text-lg font-black text-emerald-700" id="profitTotalAmount">Rs. 0</div>
+                    <div class="text-[10px] text-emerald-600 font-bold mt-0.5">Lifetime Net</div>
+                </div>
+                <div class="p-4 bg-indigo-50 border border-indigo-100 rounded-2xl">
+                    <div class="text-[9px] font-black text-indigo-500 uppercase tracking-widest mb-1">Overall Profit %</div>
+                    <div class="text-lg font-black text-indigo-700" id="profitOverallPct">0%</div>
+                    <div class="text-[10px] text-indigo-500 font-bold mt-0.5" id="profitMarginPct">Margin: 0%</div>
+                </div>
+            </div>
+
+            <!-- Modal Search Filter -->
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                <div class="relative flex-1">
+                    <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+                    <input type="text" id="profitModalSearch" onkeyup="filterProfitModalRows()" placeholder="Filter by customer name or sale #..."
+                           class="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-700 outline-none focus:border-emerald-500">
+                </div>
+                <button type="button" onclick="document.getElementById('profitModalSearch').value=''; filterProfitModalRows();"
+                        class="px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl text-xs font-black uppercase tracking-wider transition">
+                    Clear
+                </button>
+            </div>
+
+            <!-- Per-Sale Table -->
+            <div id="profitTableContainer" class="rounded-3xl border border-gray-100 overflow-x-auto shadow-sm bg-white">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-gray-50 text-[10px] uppercase font-black tracking-widest text-gray-400 border-b border-gray-100">
+                            <th class="p-4">Sale #</th>
+                            <th class="p-4">Date</th>
+                            <th class="p-4">Customer</th>
+                            <th class="p-4 text-center">Net Qty</th>
+                            <th class="p-4 text-right">Buy Rate</th>
+                            <th class="p-4 text-right">Sell Rate</th>
+                            <th class="p-4 text-right">Revenue</th>
+                            <th class="p-4 text-right">Cost</th>
+                            <th class="p-4 text-right">Profit</th>
+                            <th class="p-4 text-right">Profit %</th>
+                        </tr>
+                    </thead>
+                    <tbody id="profitTableBody" class="divide-y divide-gray-50"></tbody>
+                </table>
+            </div>
+
+            <div id="profitEmptyState" class="hidden py-16 text-center">
+                <div class="w-20 h-20 bg-emerald-50 rounded-full flex items-center justify-center mx-auto mb-4 border border-emerald-100">
+                    <i class="fas fa-chart-line text-3xl text-emerald-200"></i>
+                </div>
+                <p class="text-gray-400 font-bold uppercase text-xs tracking-widest">No sales found for this product</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    var currentProfitRows = [];
+    var currentProfitSummary = {};
+
+    function showProductProfit(productId) {
+        const p = products.find(x => x.id == productId);
+        if (!p) return;
+
+        document.getElementById('profitModalTitle').innerText = p.name;
+        document.getElementById('profitModalSubtitle').innerText = (p.category || 'General') + ' • ' + (p.unit || 'Units') + ' • Lifetime Profit Analysis';
+        document.getElementById('profitModalSearch').value = '';
+
+        const items = saleItems.filter(si => si.product_id == productId);
+        items.sort((a, b) => {
+            const saleA = salesFull[a.sale_id];
+            const saleB = salesFull[b.sale_id];
+            const dateA = (saleA && saleA.sale_date) ? String(saleA.sale_date).trim() : '';
+            const dateB = (saleB && saleB.sale_date) ? String(saleB.sale_date).trim() : '';
+            if (dateA !== dateB) return dateB.localeCompare(dateA);
+            return (parseInt(b.sale_id) || 0) - (parseInt(a.sale_id) || 0);
+        });
+
+        let totalNetQty = 0;
+        let totalRev = 0;
+        let totalCost = 0;
+        let activeSaleCount = 0;
+        currentProfitRows = [];
+
+        items.forEach(si => {
+            const sale = salesFull[si.sale_id];
+            const qty = parseFloat(si.quantity) || 0;
+            const retQty = parseFloat(si.returned_qty) || 0;
+            const netQty = Math.max(0, qty - retQty);
+
+            const sellRate = parseFloat(si.price_per_unit || 0);
+            let buyRate = 0;
+            if (si.avg_buy_price !== undefined && parseFloat(si.avg_buy_price) > 0) {
+                buyRate = parseFloat(si.avg_buy_price);
+            } else if (si.buy_price !== undefined && parseFloat(si.buy_price) > 0) {
+                buyRate = parseFloat(si.buy_price);
+            } else {
+                buyRate = (p.avg_buy_price && parseFloat(p.avg_buy_price) > 0) ? parseFloat(p.avg_buy_price) : (parseFloat(p.buy_price) || 0);
+            }
+
+            const revenue = netQty * sellRate;
+            const cost = netQty * buyRate;
+            const profit = revenue - cost;
+            const profitPct = cost > 0 ? (profit / cost) * 100 : (revenue > 0 ? 100 : 0);
+
+            if (netQty > 0) activeSaleCount++;
+            totalNetQty += netQty;
+            totalRev += revenue;
+            totalCost += cost;
+
+            const customer = sale ? (sale.customer_name || sale.customer || 'Walk-In') : 'Walk-In';
+            const dateStr = sale && sale.sale_date ? new Date(sale.sale_date).toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'}) : '-';
+            const unitLabel = si.unit || p.unit || '';
+
+            currentProfitRows.push({
+                saleId: String(si.sale_id),
+                dateStr: dateStr,
+                customer: customer,
+                customerPhone: sale && sale.customer_phone ? sale.customer_phone : '',
+                qty: qty,
+                retQty: retQty,
+                netQty: netQty,
+                unitLabel: unitLabel,
+                buyRate: buyRate,
+                sellRate: sellRate,
+                revenue: revenue,
+                cost: cost,
+                profit: profit,
+                profitPct: profitPct
+            });
+        });
+
+        const totalProfit = totalRev - totalCost;
+        const overallPct = totalCost > 0 ? (totalProfit / totalCost) * 100 : (totalRev > 0 ? 100 : 0);
+        const marginPct = totalRev > 0 ? (totalProfit / totalRev) * 100 : 0;
+
+        currentProfitSummary = {
+            productName: p.name,
+            subtitle: (p.category || 'General') + ' • ' + (p.unit || 'Units'),
+            totalNetQty: totalNetQty,
+            unit: p.unit || '',
+            activeSaleCount: activeSaleCount,
+            totalRev: totalRev,
+            totalCost: totalCost,
+            totalProfit: totalProfit,
+            overallPct: overallPct,
+            marginPct: marginPct
+        };
+
+        document.getElementById('profitTotalQty').innerText = (totalNetQty % 1 === 0 ? totalNetQty : totalNetQty.toFixed(2)) + ' ' + (p.unit || '');
+        document.getElementById('profitSalesCount').innerText = activeSaleCount + ' active sale' + (activeSaleCount === 1 ? '' : 's');
+        document.getElementById('profitTotalRevenue').innerText = 'Rs. ' + Math.round(totalRev).toLocaleString();
+        document.getElementById('profitTotalCost').innerText = 'Rs. ' + Math.round(totalCost).toLocaleString();
+
+        const totalAmtEl = document.getElementById('profitTotalAmount');
+        const totalBoxEl = document.getElementById('profitTotalBox');
+        totalAmtEl.innerText = (totalProfit < 0 ? '-Rs. ' : 'Rs. ') + Math.abs(Math.round(totalProfit)).toLocaleString();
+        if (totalProfit < 0) {
+            totalBoxEl.className = 'p-4 bg-red-50 border border-red-200 rounded-2xl';
+            totalAmtEl.className = 'text-lg font-black text-red-700';
+        } else {
+            totalBoxEl.className = 'p-4 bg-emerald-50 border border-emerald-200 rounded-2xl';
+            totalAmtEl.className = 'text-lg font-black text-emerald-700';
+        }
+
+        document.getElementById('profitOverallPct').innerText = (overallPct >= 0 ? '+' : '') + overallPct.toFixed(1) + '%';
+        document.getElementById('profitMarginPct').innerText = 'Margin: ' + marginPct.toFixed(1) + '%';
+
+        renderProfitModalTable(currentProfitRows);
+
+        document.getElementById('productProfitModal').classList.remove('hidden');
+        document.getElementById('productProfitModal').classList.add('flex');
+    }
+
+    function renderProfitModalTable(rows) {
+        const tableBody = document.getElementById('profitTableBody');
+        const tableContainer = document.getElementById('profitTableContainer');
+        const emptyState = document.getElementById('profitEmptyState');
+
+        if (!rows || rows.length === 0) {
+            tableContainer.classList.add('hidden');
+            emptyState.classList.remove('hidden');
+            tableBody.innerHTML = '';
+            return;
+        }
+
+        tableContainer.classList.remove('hidden');
+        emptyState.classList.add('hidden');
+
+        let html = '';
+        rows.forEach((r, idx) => {
+            const rowBg = idx % 2 === 1 ? 'background:#f9fafb;' : '';
+            const isLoss = r.profit < -0.005;
+            const isReturnedAll = r.netQty <= 0;
+            const profitBadge = isReturnedAll
+                ? '<span class="px-2 py-0.5 bg-gray-100 text-gray-500 rounded-full text-[10px] font-bold">Returned</span>'
+                : `<span class="px-2.5 py-1 rounded-full text-xs font-black ${isLoss ? 'bg-red-50 text-red-600 border border-red-100' : 'bg-emerald-50 text-emerald-700 border border-emerald-100'}">${r.profit < 0 ? '-Rs. ' : 'Rs. '}${Math.abs(Math.round(r.profit)).toLocaleString()}</span>`;
+            const pctBadge = isReturnedAll
+                ? '<span class="text-xs text-gray-400 font-bold">0%</span>'
+                : `<span class="text-xs font-black ${isLoss ? 'text-red-600' : 'text-indigo-600'}">${r.profitPct >= 0 ? '+' : ''}${r.profitPct.toFixed(1)}%</span>`;
+
+            html += `
+                <tr class="hover:bg-emerald-50/30 transition" style="${rowBg}">
+                    <td class="p-4 text-xs text-gray-500 font-mono font-bold">#${r.saleId}</td>
+                    <td class="p-4 text-xs font-bold text-gray-500 font-mono whitespace-nowrap">${r.dateStr}</td>
+                    <td class="p-4">
+                        <div class="font-bold text-gray-800 text-xs">${r.customer}</div>
+                        ${r.customerPhone ? `<div class="text-[10px] text-gray-400">${r.customerPhone}</div>` : ''}
+                    </td>
+                    <td class="p-4 text-center text-xs font-bold text-gray-700 whitespace-nowrap">
+                        ${r.netQty % 1 === 0 ? r.netQty : r.netQty.toFixed(2)} <span class="text-[10px] text-gray-400 uppercase">${r.unitLabel}</span>
+                        ${r.retQty > 0 ? `<div class="text-[9px] text-red-500 font-bold">(-${r.retQty % 1 === 0 ? r.retQty : r.retQty.toFixed(2)} ret)</div>` : ''}
+                    </td>
+                    <td class="p-4 text-right text-xs font-bold text-gray-500 whitespace-nowrap">Rs. ${Number(r.buyRate.toFixed(2)).toLocaleString()}</td>
+                    <td class="p-4 text-right text-xs font-black text-teal-700 whitespace-nowrap">Rs. ${Number(r.sellRate.toFixed(2)).toLocaleString()}</td>
+                    <td class="p-4 text-right text-xs font-bold text-gray-700 whitespace-nowrap">Rs. ${Math.round(r.revenue).toLocaleString()}</td>
+                    <td class="p-4 text-right text-xs font-bold text-orange-600 whitespace-nowrap">Rs. ${Math.round(r.cost).toLocaleString()}</td>
+                    <td class="p-4 text-right whitespace-nowrap">${profitBadge}</td>
+                    <td class="p-4 text-right whitespace-nowrap">${pctBadge}</td>
+                </tr>
+            `;
+        });
+        tableBody.innerHTML = html;
+    }
+
+    function filterProfitModalRows() {
+        const q = (document.getElementById('profitModalSearch').value || '').toLowerCase().trim();
+        if (!q) {
+            renderProfitModalTable(currentProfitRows);
+            return;
+        }
+        const filtered = currentProfitRows.filter(r =>
+            r.customer.toLowerCase().includes(q) ||
+            r.saleId.toLowerCase().includes(q)
+        );
+        renderProfitModalTable(filtered);
+    }
+
+    function closeProductProfitModal() {
+        document.getElementById('productProfitModal').classList.add('hidden');
+        document.getElementById('productProfitModal').classList.remove('flex');
+    }
+
+    function printProductProfit() {
+        const s = currentProfitSummary;
+        const rowsHtml = document.getElementById('profitTableBody').innerHTML;
+        const printWindow = window.open('', '_blank');
+        printWindow.document.write('<html><head><title>Profit Report - ' + (s.productName || '') + '</title>');
+        printWindow.document.write('<style>body{font-family:Arial,sans-serif;padding:24px;color:#111;} h2{margin:0 0 4px;} .sub{color:#666;font-size:12px;margin-bottom:16px;} .kpis{display:flex;gap:12px;margin-bottom:18px;flex-wrap:wrap;} .kpi{border:1px solid #e5e7eb;border-radius:8px;padding:10px 14px;min-width:120px;} .kpi-label{font-size:10px;color:#6b7280;text-transform:uppercase;font-weight:bold;} .kpi-val{font-size:15px;font-weight:bold;margin-top:2px;} table{width:100%;border-collapse:collapse;font-size:12px;} th,td{border:1px solid #e5e7eb;padding:8px;text-align:left;} th{background:#f9fafb;font-size:10px;text-transform:uppercase;}</style>');
+        printWindow.document.write('</head><body>');
+        printWindow.document.write('<h2>Profit Report: ' + (s.productName || '') + '</h2>');
+        printWindow.document.write('<div class="sub">' + (s.subtitle || '') + ' | Printed: ' + new Date().toLocaleString() + '</div>');
+        printWindow.document.write('<div class="kpis">' +
+            '<div class="kpi"><div class="kpi-label">Net Sold</div><div class="kpi-val">' + document.getElementById('profitTotalQty').innerText + '</div></div>' +
+            '<div class="kpi"><div class="kpi-label">Revenue</div><div class="kpi-val">' + document.getElementById('profitTotalRevenue').innerText + '</div></div>' +
+            '<div class="kpi"><div class="kpi-label">Cost</div><div class="kpi-val">' + document.getElementById('profitTotalCost').innerText + '</div></div>' +
+            '<div class="kpi"><div class="kpi-label">Total Profit</div><div class="kpi-val">' + document.getElementById('profitTotalAmount').innerText + '</div></div>' +
+            '<div class="kpi"><div class="kpi-label">Profit %</div><div class="kpi-val">' + document.getElementById('profitOverallPct').innerText + '</div></div>' +
+            '</div>');
+        printWindow.document.write('<table><thead><tr><th>Sale #</th><th>Date</th><th>Customer</th><th>Net Qty</th><th>Buy Rate</th><th>Sell Rate</th><th>Revenue</th><th>Cost</th><th>Profit</th><th>Profit %</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>');
+        printWindow.document.write('<div style="margin-top:40px; border-top:1px solid #eee; padding-top:15px; text-align:center; font-size:9px; color:#aaa;"><p style="margin:0; font-weight:bold; color:#888;">Software Developed by Abdul Rafay</p><p style="margin:4px 0 0;">WhatsApp: 03000358189 / 03710273699</p></div>');
+        printWindow.document.write('</body></html>');
+        printWindow.document.close();
+        setTimeout(() => { printWindow.print(); printWindow.close(); }, 400);
+    }
+
+    document.getElementById('productProfitModal').addEventListener('click', function(e) {
+        if (e.target === this) closeProductProfitModal();
     });
 
     function showReturnDetailsModal(saleId, productId) {

@@ -106,7 +106,7 @@ function renderUnitList($tree, $level = 0, $counts = [], $parentId = 0) {
 ?>
 
 <script src="../assets/vendor/chartjs/chart.min.js"></script> <!-- Placeholder for other assets if needed, but we need Sortable -->
-<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+<script src="../assets/vendor/sortablejs/Sortable.min.js"></script>
 
 <style>
     .nested-sortable {

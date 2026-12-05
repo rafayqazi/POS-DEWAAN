@@ -364,7 +364,7 @@ function renderTable() {
     pageItems.forEach((item, idx) => {
         const sno = startIdx + idx + 1;
         const formattedDate = item.created_at ? new Date(item.created_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }) : item.date;
-        const printUrl = (activeTab === 'customer') ? `print_return.php?id=${item.id}` : `print_return_dealer.php?id=${item.id}`;
+        const printUrl = (activeTab === 'customer') ? `print/print_return.php?id=${item.id}` : `print/print_return_dealer.php?id=${item.id}`;
 
         if (activeTab === 'customer') {
             html += `
