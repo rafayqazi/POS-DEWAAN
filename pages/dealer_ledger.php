@@ -831,10 +831,11 @@ $current_balance = $total_debit - $total_credit;
                     </table>`;
                 }
 
-                let html = `<div class="flex flex-col min-w-[240px] bg-amber-50/50 rounded-xl border border-amber-200 p-2 overflow-hidden shadow-inner">
-                                <div class="flex justify-between text-[7px] font-black text-gray-700 uppercase tracking-[0.2em] border-b border-amber-200 pb-1.5 mb-2 px-1">
+                let html = `<div class="flex flex-col min-w-[270px] bg-amber-50/50 rounded-xl border border-amber-200 p-2 overflow-hidden shadow-inner">
+                                <div class="flex justify-between text-[7px] font-black text-gray-700 uppercase tracking-[0.2em] border-b border-amber-200 pb-1.5 mb-2 px-1 gap-2">
                                     <span class="flex-1">Item Description</span>
-                                    <span class="w-24 text-right">Quantity</span>
+                                    <span class="w-20 text-center">QTY</span>
+                                    <span class="w-20 text-right">Amount</span>
                                 </div>`;
                 
                 html += items.map(restock => {
@@ -853,9 +854,14 @@ $current_balance = $total_debit - $total_credit;
                         qtyDisplay = `x ${restock.quantity} ${restock.unit || ''}`;
                     }
 
-                    return `<div class="flex justify-between items-start text-[10px] border-b border-amber-200/50 py-1.5 last:border-0 gap-3 px-1 hover:bg-white/50 transition-colors rounded-md group/item">
+                    const price = parseFloat(restock.new_buy_price) || 0;
+                    const total = price * (parseFloat(restock.quantity) || 0);
+                    const amountStr = total > 0 ? formatCurrency(total) : '-';
+
+                    return `<div class="flex items-center text-[10px] border-b border-amber-200/50 py-1.5 last:border-0 gap-2 px-1 hover:bg-white/50 transition-colors rounded-md group/item">
                                 <span class="font-bold text-gray-800 flex-1 leading-tight group-hover/item:text-black transition-colors">${pName}</span>
-                                <span class="text-amber-700 font-black w-24 text-right tabular-nums">${qtyDisplay}</span>
+                                <span class="text-amber-700 font-black w-20 text-center bg-amber-100/50 rounded py-0.5 px-1.5 border border-amber-200 flex-shrink-0 tabular-nums">${qtyDisplay}</span>
+                                <span class="font-black text-blue-700 w-20 text-right flex-shrink-0 tabular-nums">${amountStr}</span>
                             </div>`;
                 }).join('');
 
