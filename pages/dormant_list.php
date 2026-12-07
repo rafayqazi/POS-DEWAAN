@@ -5,7 +5,7 @@ require_once '../includes/functions.php';
 requireLogin();
 if (!isRole(['Admin', 'Viewer'])) die("Unauthorized Access");
 
-$pageTitle = "Dormant List";
+$pageTitle = "Dormant Items";
 include '../includes/header.php';
 
 $products       = readCSV('products');
@@ -105,6 +105,7 @@ $dormant_items = [];
 foreach ($products as $p) {
     $pid = $p['id'];
     $stock_base = ($log_in[$pid] ?? 0) - ($log_out[$pid] ?? 0);
+    if ($stock_base <= 0) continue; // Exclude out-of-stock / null stock items
 
     // Base buy price for stock valuation
     $top_mult = getBaseMultiplier($p['unit'] ?? '', $p);
@@ -173,7 +174,7 @@ usort($dormant_items, function ($a, $b) {
                 <span class="w-11 h-11 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center border border-teal-100">
                     <i class="fas fa-hourglass-half text-xl"></i>
                 </span>
-                Dormant List
+                Dormant Items
             </h2>
             <p class="text-sm text-gray-500 font-medium mt-1">
                 Oldest unsold products at the top, fastest-selling products at the bottom
@@ -216,7 +217,7 @@ usort($dormant_items, function ($a, $b) {
     <!-- Filter Bar -->
     <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 glass">
         <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-            <div class="md:col-span-4">
+            <div class="md:col-span-5">
                 <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Search Product</label>
                 <div class="relative">
                     <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
@@ -224,7 +225,7 @@ usort($dormant_items, function ($a, $b) {
                            class="w-full pl-9 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold text-gray-700 outline-none focus:border-teal-600">
                 </div>
             </div>
-            <div class="md:col-span-2">
+            <div class="md:col-span-3">
                 <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Category</label>
                 <select id="dormantCategory" onchange="renderDormantTable()" class="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold text-gray-700 outline-none focus:border-teal-600">
                     <option value="">All Categories</option>
@@ -242,14 +243,6 @@ usort($dormant_items, function ($a, $b) {
                     <option value="15">15+ Days Unsold (Incl. Never Sold)</option>
                     <option value="7">7+ Days Unsold (Incl. Never Sold)</option>
                     <option value="active">Active (&lt; 7 Days)</option>
-                </select>
-            </div>
-            <div class="md:col-span-2">
-                <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Stock Status</label>
-                <select id="dormantStockFilter" onchange="renderDormantTable()" class="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold text-gray-700 outline-none focus:border-teal-600">
-                    <option value="">All Stock</option>
-                    <option value="in_stock">In Stock Only (&gt; 0)</option>
-                    <option value="out_stock">Zero / Negative Stock</option>
                 </select>
             </div>
             <div class="md:col-span-1">
@@ -314,7 +307,6 @@ usort($dormant_items, function ($a, $b) {
         var q = (document.getElementById('dormantSearch').value || '').toLowerCase().trim();
         var cat = document.getElementById('dormantCategory').value;
         var period = document.getElementById('dormantPeriod').value;
-        var stockF = document.getElementById('dormantStockFilter').value;
 
         return dormantData.filter(function (item) {
             if (q && item.name.toLowerCase().indexOf(q) === -1 && item.category.toLowerCase().indexOf(q) === -1) {
@@ -336,12 +328,6 @@ usort($dormant_items, function ($a, $b) {
                 return false;
             }
             if (period === 'active' && (item.last_sale_ts <= 0 || item.days_since_sale >= 7)) {
-                return false;
-            }
-            if (stockF === 'in_stock' && item.stock_base <= 0) {
-                return false;
-            }
-            if (stockF === 'out_stock' && item.stock_base > 0) {
                 return false;
             }
             return true;
@@ -407,7 +393,6 @@ usort($dormant_items, function ($a, $b) {
         document.getElementById('dormantSearch').value = '';
         document.getElementById('dormantCategory').value = '';
         document.getElementById('dormantPeriod').value = '';
-        document.getElementById('dormantStockFilter').value = '';
         renderDormantTable();
     }
 
@@ -428,10 +413,10 @@ usort($dormant_items, function ($a, $b) {
             '</tr>';
         });
 
-        win.document.write('<html><head><title>Dormant List Report</title>');
+        win.document.write('<html><head><title>Dormant Items Report</title>');
         win.document.write('<style>body{font-family:Arial,sans-serif;padding:24px;color:#111;} h2{margin:0 0 4px;} .sub{color:#666;font-size:12px;margin-bottom:16px;} table{width:100%;border-collapse:collapse;font-size:12px;} th,td{border:1px solid #e5e7eb;padding:8px;text-align:left;vertical-align:top;} th{background:#f9fafb;font-size:10px;text-transform:uppercase;}</style>');
         win.document.write('</head><body>');
-        win.document.write('<h2>Dormant Inventory List</h2>');
+        win.document.write('<h2>Dormant Items Report</h2>');
         win.document.write('<div class="sub">Generated: ' + new Date().toLocaleString() + ' | Total Items: ' + filtered.length + '</div>');
         win.document.write('<table><thead><tr><th>#</th><th>Product</th><th>Stock</th><th>Value</th><th>Last Restocked</th><th>Last Sale</th><th>Status</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>');
         win.document.write('<div style="margin-top:40px; border-top:1px solid #eee; padding-top:15px; text-align:center; font-size:9px; color:#aaa;"><p style="margin:0; font-weight:bold; color:#888;">Software Developed by Abdul Rafay</p><p style="margin:4px 0 0;">WhatsApp: 03000358189 / 03710273699</p></div>');

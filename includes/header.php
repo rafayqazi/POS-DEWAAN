@@ -141,9 +141,9 @@
                                 </a>
                             </li>
                             <li>
-                                <a href="<?= $base ?>pages/dormant_list.php" class="flex items-center pl-16 pr-6 py-3 hover:bg-teal-800 transition-colors text-sm <?= basename($_SERVER['PHP_SELF']) == 'dormant_list.php' ? 'text-accent font-bold bg-teal-800/50' : 'text-teal-200' ?>" title="Dormant List">
+                                <a href="<?= $base ?>pages/dormant_list.php" class="flex items-center pl-16 pr-6 py-3 hover:bg-teal-800 transition-colors text-sm <?= basename($_SERVER['PHP_SELF']) == 'dormant_list.php' ? 'text-accent font-bold bg-teal-800/50' : 'text-teal-200' ?>" title="Dormant Items">
                                     <i class="fas fa-hourglass-half mr-3 text-[10px]"></i>
-                                    <span class="sidebar-text">Dormant List</span>
+                                    <span class="sidebar-text">Dormant Items</span>
                                 </a>
                             </li>
                         </ul>
@@ -734,7 +734,7 @@
                 <?php if (isRole(['Admin', 'Viewer'])): ?>
                 { name: 'Inventory / Stock', url: 'pages/inventory.php', icon: 'fa-boxes', keywords: 'products items warehouse stock' },
                 { name: 'Check Inventory', url: 'pages/check_inventory.php', icon: 'fa-search', keywords: 'verify search stock look' },
-                { name: 'Dormant List', url: 'pages/dormant_list.php', icon: 'fa-hourglass-half', keywords: 'slow unsold dormant dead stock last sale' },
+                { name: 'Dormant Items', url: 'pages/dormant_list.php', icon: 'fa-hourglass-half', keywords: 'slow unsold dormant dead stock last sale' },
                 { name: 'Reports & Analytics', url: 'pages/reports.php', icon: 'fa-chart-line', keywords: 'profit loss analysis statistics status' },
                 { name: 'Customers', url: 'pages/customers.php', icon: 'fa-users', keywords: 'clients people buyers' },
                 { name: 'Customer Ledgers', url: 'pages/customer_ledger.php', icon: 'fa-file-invoice-dollar', keywords: 'debt khata recovery balance history' },

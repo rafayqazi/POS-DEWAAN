@@ -57,6 +57,98 @@ foreach ($product_map as $pid => $p) {
         }
     }
 }
+
+// Compute Stock at Time of Restock (Before + Added = After) per restock entry
+$sales_date_map = [];
+foreach (readCSV('sales') as $_s) {
+    $sales_date_map[$_s['id']] = trim($_s['sale_date'] ?? '');
+}
+$all_sale_items_rh = readCSV('sale_items');
+$all_dealer_returns_rh = readCSV('dealer_returns');
+
+$events_by_pid = [];
+foreach ($restocks as $_r) {
+    $pid = $_r['product_id'] ?? '';
+    if (!isset($product_map[$pid])) continue;
+    $p = $product_map[$pid];
+    $ru = !empty($_r['unit']) ? $_r['unit'] : ($p['unit'] ?? '');
+    $delta = (float)$_r['quantity'] * getBaseMultiplier($ru, $p);
+    $ts_str = trim($_r['created_at'] ?? '') ?: (trim($_r['date'] ?? '') . ' 00:00:00');
+    $events_by_pid[$pid][] = [
+        'ts' => strtotime($ts_str) ?: 0,
+        'kind' => 0, // restock
+        'id' => (string)$_r['id'],
+        'delta' => $delta
+    ];
+}
+foreach ($all_sale_items_rh as $_si) {
+    $pid = $_si['product_id'] ?? '';
+    if (!isset($product_map[$pid]) || !isset($sales_date_map[$_si['sale_id']])) continue;
+    $p = $product_map[$pid];
+    $su = !empty($_si['unit']) ? $_si['unit'] : ($p['unit'] ?? '');
+    $mult = getBaseMultiplier($su, $p);
+    $net = max(0, (float)$_si['quantity'] - (float)($_si['returned_qty'] ?? 0)) * $mult;
+    if ($net <= 0) continue;
+    $events_by_pid[$pid][] = [
+        'ts' => strtotime($sales_date_map[$_si['sale_id']]) ?: 0,
+        'kind' => 1,
+        'id' => (string)($_si['id'] ?? ''),
+        'delta' => -$net
+    ];
+}
+foreach ($all_dealer_returns_rh as $_dr) {
+    $pid = $_dr['product_id'] ?? '';
+    if (!isset($product_map[$pid])) continue;
+    $p = $product_map[$pid];
+    $dru = !empty($_dr['unit']) ? $_dr['unit'] : ($p['unit'] ?? '');
+    $delta = (float)$_dr['quantity'] * getBaseMultiplier($dru, $p);
+    $ts_str = trim($_dr['created_at'] ?? '') ?: (trim($_dr['date'] ?? '') . ' 00:00:00');
+    $events_by_pid[$pid][] = [
+        'ts' => strtotime($ts_str) ?: 0,
+        'kind' => 2,
+        'id' => (string)($_dr['id'] ?? ''),
+        'delta' => -$delta
+    ];
+}
+
+$restock_snapshots = [];
+foreach ($events_by_pid as $pid => $evs) {
+    usort($evs, function ($a, $b) {
+        if ($a['ts'] !== $b['ts']) return $a['ts'] <=> $b['ts'];
+        if ($a['kind'] !== $b['kind']) return $a['kind'] <=> $b['kind'];
+        return (int)$a['id'] <=> (int)$b['id'];
+    });
+    $running = (float)($product_map[$pid]['stock_quantity'] ?? 0);
+    for ($i = count($evs) - 1; $i >= 0; $i--) {
+        $ev = $evs[$i];
+        $after = $running;
+        $before = $after - $ev['delta'];
+        if ($ev['kind'] === 0) {
+            $restock_snapshots[$ev['id']] = [
+                'before' => round($before, 2),
+                'added'  => round($ev['delta'], 2),
+                'after'  => round($after, 2)
+            ];
+        }
+        $running = $before;
+    }
+}
+
+foreach ($restocks as &$_r) {
+    $pid = $_r['product_id'] ?? '';
+    $p = $product_map[$pid] ?? null;
+    $base_unit = $p ? ($p['unit'] ?? 'Units') : 'Units';
+    if ($p && !empty($p['unit'])) {
+        $h = getUnitHierarchy($p['unit']);
+        if (!empty($h)) $base_unit = end($h)['name'];
+    }
+    $snap = $restock_snapshots[(string)($_r['id'] ?? '')] ?? null;
+    $_r['_stock_before'] = $snap ? $snap['before'] : null;
+    $_r['_stock_added']  = $snap ? $snap['added'] : (float)($_r['quantity'] ?? 0);
+    $_r['_stock_after']  = $snap ? $snap['after'] : null;
+    $_r['_base_unit']    = $base_unit;
+}
+unset($_r);
 ?>
 
 <div class="mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -162,7 +254,7 @@ foreach ($product_map as $pid => $p) {
                     <th class="p-6">Date</th>
                     <th class="p-6">Product</th>
                     <th class="p-6">Expiry & Remarks</th>
-                    <th class="p-6">Qty Added</th>
+                    <th class="p-6">Stock at Restock</th>
                     <th class="p-6">Current Stock</th>
                     <th class="p-6">Purchase Cost</th>
                     <th class="p-6">Selling Rate</th>
@@ -207,7 +299,7 @@ foreach ($product_map as $pid => $p) {
                 <tr style="background: #0f766e; color: #fff;">
                     <th style="padding: 10px; text-align: left; border: 1px solid #ddd; font-size: 11px;">Date</th>
                     <th style="padding: 10px; text-align: left; border: 1px solid #ddd; font-size: 11px;">Product</th>
-                    <th style="padding: 10px; text-align: left; border: 1px solid #ddd; font-size: 11px;">Qty Added</th>
+                    <th style="padding: 10px; text-align: left; border: 1px solid #ddd; font-size: 11px;">Stock at Restock</th>
                     <th style="padding: 10px; text-align: left; border: 1px solid #ddd; font-size: 11px;">Purchase Cost</th>
                     <th style="padding: 10px; text-align: left; border: 1px solid #ddd; font-size: 11px;">Dealer</th>
                     <th style="padding: 10px; text-align: right; border: 1px solid #ddd; font-size: 11px;">Paid Amount</th>
@@ -377,7 +469,23 @@ echo '</main></div>';
 
                 const totalBill = parseFloat(log.new_buy_price || 0) * parseFloat(log.quantity || 0);
 
-                const qtyCellHtml = `<span class="px-3 py-1 bg-green-50 text-green-600 rounded-full font-bold text-sm shadow-sm">+${fmtQty(log.quantity)}</span>`;
+                const hasSnap = log._stock_before !== null && log._stock_before !== undefined && log._stock_after !== null && log._stock_after !== undefined;
+                const beforeQty = hasSnap ? fmtQty(log._stock_before) : '-';
+                const addedQty = fmtQty(hasSnap ? log._stock_added : log.quantity);
+                const afterQty = hasSnap ? fmtQty(log._stock_after) : '-';
+                const unitLbl = log._base_unit || '';
+
+                const qtyCellHtml = hasSnap
+                    ? `<div class="inline-flex flex-col items-start">
+                           <div class="inline-flex items-center gap-1 px-3 py-1 bg-gray-50 border border-gray-200 rounded-full text-xs font-bold shadow-sm whitespace-nowrap">
+                               <span class="text-gray-600">${beforeQty}</span>
+                               <span class="text-green-600 font-black">+${addedQty}</span>
+                               <span class="text-gray-400">=</span>
+                               <span class="text-teal-700 font-black">${afterQty}</span>
+                           </div>
+                           <span class="text-[10px] text-gray-400 font-semibold mt-1 pl-1">${beforeQty} &rarr; ${afterQty} ${unitLbl}</span>
+                       </div>`
+                    : `<span class="px-3 py-1 bg-green-50 text-green-600 rounded-full font-bold text-sm shadow-sm">+${fmtQty(log.quantity)}</span>`;
 
                 const currStockStr = productCurrentStock[log.product_id] || '-';
 
@@ -422,7 +530,7 @@ echo '</main></div>';
                     <td style="padding: 8px; border: 1px solid #ddd; font-size: 11px;">${dateDisplay}</td>
                     <td style="padding: 8px; border: 1px solid #ddd; font-size: 11px; font-weight: 600;">${log.product_name}</td>
                     <td style="padding: 8px; border: 1px solid #ddd; font-size: 11px; text-align: center;">
-                        +${fmtQty(log.quantity)}
+                        ${hasSnap ? `${beforeQty} + ${addedQty} = <strong>${afterQty}</strong> ${unitLbl}` : `+${fmtQty(log.quantity)}`}
                     </td>
                     <td style="padding: 8px; border: 1px solid #ddd; font-size: 11px;">${formatCurrency(parseFloat(log.new_buy_price))}</td>
                     <td style="padding: 8px; border: 1px solid #ddd; font-size: 11px;">${log.dealer_name || 'Self'}</td>
